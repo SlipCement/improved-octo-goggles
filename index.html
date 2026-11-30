@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#dcebf2">
+<title>Wii-style Web System</title>
+<style>
+:root{--ink:#53616a;--blue:#78cce9;--line:#cbd9df;--panel:#f8fbfc;--shadow:0 12px 35px #45607024}
+*{box-sizing:border-box}body{margin:0;font-family:"Trebuchet MS",Arial,sans-serif;color:var(--ink);background:linear-gradient(145deg,#e9f3f7,#c9e0e9);min-height:100vh;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+#shell{height:100dvh;max-width:1500px;margin:auto;padding:clamp(10px,2vw,26px);display:flex;flex-direction:column;gap:14px}
+#screen{position:relative;flex:1;min-height:0;border:8px solid #f9fcfd;border-radius:28px;background:linear-gradient(#fff,#edf5f8 65%,#dfeaf0);box-shadow:0 18px 55px #35566b30,inset 0 0 0 1px #c5d6de;overflow:hidden}
+#screen:before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 0,#fff9,transparent 58%)}
+#topbar{height:54px;display:flex;align-items:center;justify-content:space-between;padding:0 25px;border-bottom:1px solid #d5e1e6;background:#ffffffa8;position:relative;z-index:2}
+#brand{font-size:14px;letter-spacing:3px;color:#8a9da7;font-weight:bold}#clock{font-size:17px;color:#7a8d97}
+#channels{height:calc(100% - 124px);padding:clamp(16px,3vw,38px);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(3,minmax(85px,1fr));gap:clamp(10px,1.7vw,22px);position:relative;z-index:1}
+.channel{position:relative;border:1px solid #c9d8df;border-radius:12px;background:linear-gradient(150deg,#fff,#f4f8fa);box-shadow:0 5px 12px #45607012,inset 0 1px white;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:9px;transition:transform .16s,border-color .16s,box-shadow .16s;overflow:hidden}
+.channel:before{content:"";position:absolute;inset:0 0 auto;height:42%;background:linear-gradient(#fff9,transparent);pointer-events:none}
+.channel:hover,.channel:focus-visible{transform:translateY(-3px) scale(1.015);border-color:#65c3e3;box-shadow:0 8px 20px #3c9fc333;outline:none}
+.channel .art{width:min(54%,105px);height:48%;min-height:45px;display:grid;place-items:center;font-size:clamp(30px,4vw,52px);color:#fff;border-radius:7px;text-shadow:0 2px 4px #0002;box-shadow:inset 0 2px 5px #fff8,0 3px 8px #3a586022}
+.channel .name{font-size:clamp(11px,1.2vw,15px);letter-spacing:.2px;color:#738791}
+.art.blue{background:linear-gradient(135deg,#73c9ec,#378fbf)}.art.green{background:linear-gradient(135deg,#9ddc9a,#49a77e)}.art.orange{background:linear-gradient(135deg,#ffd18b,#e99a55)}.art.pink{background:linear-gradient(135deg,#f4b4d0,#d979aa)}.art.purple{background:linear-gradient(135deg,#c4b6ed,#8274c5)}.art.gray{background:linear-gradient(135deg,#c7d2d8,#879ba6)}.art.red{background:linear-gradient(135deg,#f49b94,#d65d69)}
+#bottom{height:70px;display:flex;align-items:center;justify-content:space-between;padding:0 25px;border-top:1px solid #d1dfe5;background:#f9fcfd;position:relative;z-index:2}
+.round{width:48px;height:48px;border-radius:50%;border:2px solid #c8d8df;background:linear-gradient(#fff,#e9f1f5);box-shadow:0 3px 7px #435c6a1a;font-size:22px}.round:hover{border-color:#72c8e5;background:#fff}
+#pageDots{display:flex;gap:9px}#pageDots button{width:9px;height:9px;padding:0;border:0;border-radius:50%;background:#c5d5dc}#pageDots button.active{background:#55b6dc;box-shadow:0 0 0 3px #55b6dc22}
+#remote{font-size:12px;color:#9aabb3}
+#modal{position:absolute;inset:0;z-index:5;display:none;align-items:center;justify-content:center;padding:18px;background:#d7e6edaa;backdrop-filter:blur(8px)}
+#modal.open{display:flex}.window{width:min(650px,96%);max-height:90%;overflow:auto;border:1px solid #bfd2dc;border-radius:18px;background:linear-gradient(#fff,#f3f8fa);box-shadow:0 20px 55px #304e6033;padding:22px}
+.windowHead{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #d7e3e8;padding-bottom:12px;margin-bottom:18px}.window h2{margin:0;font-weight:400;color:#5d8799}.close{border:1px solid #cbd9df;background:#fff;border-radius:50%;width:32px;height:32px;font-size:18px}
+.panelGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:12px}.tile{border:1px solid #d1dfe5;background:#fff;border-radius:10px;padding:15px;text-align:center;min-height:92px}.tile .big{font-size:30px;display:block;margin-bottom:8px}
+.action{border:1px solid #9bcfe0;border-radius:22px;background:linear-gradient(#fff,#e4f5fb);padding:9px 18px;margin:5px}.action:hover{background:#dff4fb}
+input,select{border:1px solid #c6d8e0;border-radius:8px;padding:9px;background:white;color:#53616a;max-width:100%}
+#toast{position:absolute;z-index:8;bottom:86px;left:50%;transform:translateX(-50%);padding:10px 18px;border-radius:20px;background:#587989;color:white;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none}#toast.show{opacity:1}
+#cursor{position:fixed;z-index:20;width:24px;height:24px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 2px #559ab8,0 2px 7px #0004;pointer-events:none;display:none;transform:translate(-50%,-50%)}
+@media(max-width:650px){#shell{padding:7px;gap:7px}#screen{border-width:5px;border-radius:18px}#topbar{height:40px;padding:0 13px}#channels{height:calc(100% - 100px);padding:12px;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(4,minmax(65px,1fr));gap:8px}#bottom{height:60px;padding:0 12px}.channel .art{width:58%;min-height:34px}.channel .name{font-size:10px}#remote{display:none}}
+</style>
+</head>
+<body>
+<div id="shell"><main id="screen">
+<header id="topbar"><div id="brand">W E B &nbsp; S Y S T E M</div><div id="clock">--:--</div></header>
+<section id="channels" aria-label="System channels"></section>
+<footer id="bottom"><button class="round" id="messageBtn" title="Messages">✉</button><div id="pageDots"></div><div id="remote">Point • Select • Enjoy</div><button class="round" id="settingsBtn" title="Settings">⚙</button></footer>
+<div id="modal"><section class="window"><div class="windowHead"><h2 id="modalTitle">Channel</h2><button class="close" id="close">×</button></div><div id="modalBody"></div></section></div><div id="toast"></div>
+</main></div><div id="cursor"></div>
+<script>
+const channelData=[
+ {name:"Disc Channel",icon:"▶",tone:"blue",desc:"A place for your game discs."},
+ {name:"Mii Maker",icon:"☺",tone:"orange",desc:"Create a little avatar for your profile."},
+ {name:"Photo Channel",icon:"▧",tone:"green",desc:"Open pictures from your device."},
+ {name:"Forecast",icon:"☀",tone:"blue",desc:"A little weather-themed dashboard."},
+ {name:"News Channel",icon:"▤",tone:"red",desc:"Your own headlines board."},
+ {name:"Everybody Votes",icon:"▥",tone:"purple",desc:"Make a quick poll and see what people think."},
+ {name:"Internet Channel",icon:"◎",tone:"blue",desc:"Open a website in a new tab."},
+ {name:"Check Mii Out",icon:"♙",tone:"pink",desc:"Your saved avatar gallery."},
+ {name:"Wii Shop",icon:"🛍",tone:"green",desc:"A pretend shop for your channel collection."},
+ {name:"Wii Message Board",icon:"✉",tone:"gray",desc:"Write a note for this browser session."},
+ {name:"Settings",icon:"⚙",tone:"gray",desc:"Personalize your web system."},
+ {name:"More Channels",icon:"+",tone:"purple",desc:"Discover extra mini-apps."}
+];
+let page=0;const perPage=12;let notes=[];let avatar="☺";let polls=[];
+const $=s=>document.querySelector(s);
+function clock(){const d=new Date();$('#clock').textContent=d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+'  ·  '+d.toLocaleDateString([], {weekday:'short',month:'short',day:'numeric'});}
+setInterval(clock,1000);clock();
+function render(){const root=$('#channels');root.innerHTML='';channelData.slice(page*perPage,(page+1)*perPage).forEach((c,i)=>{const b=document.createElement('button');b.className='channel';b.innerHTML='<span class="art '+c.tone+'">'+c.icon+'</span><span class="name">'+c.name+'</span>';b.addEventListener('click',()=>openChannel(c.name));root.append(b)});$('#pageDots').innerHTML='';const pages=Math.max(1,Math.ceil(channelData.length/perPage));for(let i=0;i<pages;i++){const b=document.createElement('button');b.className=i===page?'active':'';b.setAttribute('aria-label','Page '+(i+1));b.onclick=()=>{page=i;render()};$('#pageDots').append(b)}}
+function show(title,html){$('#modalTitle').textContent=title;$('#modalBody').innerHTML=html;$('#modal').classList.add('open')}
+function close(){ $('#modal').classList.remove('open') }
+$('#close').onclick=close;$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')close()});
+function toast(s){const t=$('#toast');t.textContent=s;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2200)}
+function openChannel(name){
+ const safeName=name;
+ if(name==='Settings'){settings();return}
+ if(name==='Disc Channel'){show(name,'<div style="text-align:center;padding:22px"><div style="font-size:65px">💿</div><h3>No disc inserted</h3><p>Insert a game disc into your imaginary console to continue.</p><button class="action" onclick="toast(\'No disc detected\')">Check Disc</button></div>');return}
+ if(name==='Mii Maker'){show(name,'<div style="text-align:center"><div id="avatarPreview" style="font-size:90px">'+avatar+'</div><p>Choose your profile face</p><div class="panelGrid">'+['☺','😎','🙂','🤓','👽','🐱','👻','🤖'].map(x=>'<button class="tile" onclick="setAvatar(\''+x+'\')"><span class="big">'+x+'</span>Choose</button>').join('')+'</div><p><button class="action" onclick="toast(\'Profile saved for this session\')">Save Mii</button></p></div>');return}
+ if(name==='Photo Channel'){show(name,'<p>Pick an image from your device to view it here.</p><input type="file" id="photoFile" accept="image/*"><div id="photoPreview" style="margin-top:15px;text-align:center"></div>');$('#photoFile').onchange=e=>{const f=e.target.files[0];if(f){const u=URL.createObjectURL(f);$('#photoPreview').innerHTML='<img alt="Selected photo" src="'+u+'" style="max-width:100%;max-height:300px;border-radius:10px">'}};return}
+ if(name==='Internet Channel'){show(name,'<p>Enter a website address to open in a new tab.</p><input id="siteUrl" style="width:100%" placeholder="https://example.com"><p><button class="action" onclick="openSite()">Go</button></p>');return}
+ if(name==='Wii Message Board'){show(name,'<textarea id="noteText" rows="4" style="width:100%;border:1px solid #c6d8e0;border-radius:9px;padding:10px" placeholder="Write a message..."></textarea><p><button class="action" onclick="saveNote()">Post message</button></p><div id="notesList">'+notes.map(n=>'<div class="tile" style="text-align:left;margin:8px 0">'+escapeHtml(n)+'</div>').join('')+'</div>');return}
+ if(name==='Everybody Votes'){show(name,'<p>Ask a question and add two choices.</p><input id="pollQ" style="width:100%;margin-bottom:8px" placeholder="Your question"><div style="display:flex;gap:8px"><input id="pollA" placeholder="Choice A"><input id="pollB" placeholder="Choice B"></div><p><button class="action" onclick="createPoll()">Create poll</button></p><div id="pollList">'+polls.map(p=>'<div class="tile">'+escapeHtml(p.q)+'<p>'+escapeHtml(p.a)+' · '+escapeHtml(p.b)+'</p></div>').join('')+'</div>');return}
+ if(name==='Forecast'){show(name,'<div style="text-align:center;padding:18px"><div style="font-size:65px">🌤</div><h3>Forecast Channel</h3><p>This demo does not fetch live weather, but you can still enjoy the forecast screen.</p><button class="action" onclick="toast(\'Sunny with a chance of pixels\')">Check forecast</button></div>');return}
+ if(name==='News Channel'){show(name,'<div class="panelGrid"><div class="tile"><span class="big">📰</span>Today in the Web</div><div class="tile"><span class="big">🌎</span>World & Ideas</div><div class="tile"><span class="big">🎮</span>Gaming</div></div><p style="text-align:center">Headlines are placeholders in this offline demo.</p>');return}
+ if(name==='Wii Shop'||name==='More Channels'||name==='Check Mii Out'){show(name,'<div class="panelGrid"><div class="tile"><span class="big">🎨</span>Art Studio</div><div class="tile"><span class="big">🎵</span>Music Box</div><div class="tile"><span class="big">🧩</span>Puzzle Room</div></div><p style="text-align:center">More mini-channels coming soon.</p>');return}
+ show(safeName,'<p>'+channelData.find(c=>c.name===safeName).desc+'</p>');
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+window.setAvatar=x=>{avatar=x;const p=$('#avatarPreview');if(p)p.textContent=x;toast('Avatar updated')};
+window.saveNote=()=>{const v=$('#noteText').value.trim();if(v){notes.unshift(v);toast('Message posted');openChannel('Wii Message Board')}};
+window.createPoll=()=>{const q=$('#pollQ').value.trim(),a=$('#pollA').value.trim(),b=$('#pollB').value.trim();if(!q||!a||!b){toast('Fill in all three fields');return}polls.unshift({q,a,b});toast('Poll created');openChannel('Everybody Votes')};
+window.openSite=()=>{let v=$('#siteUrl').value.trim();if(!v)return toast('Enter a website');if(!/^https?:\/\//i.test(v))v='https://'+v;try{const u=new URL(v);if(!['http:','https:'].includes(u.protocol))throw 0;window.open(u.href,'_blank','noopener')}catch(e){toast('That address does not look right')}};
+function settings(){show('System Settings','<div class="panelGrid"><div class="tile"><span class="big">🌐</span>Internet</div><div class="tile"><span class="big">🖥</span>Display</div><div class="tile"><span class="big">🔊</span>Sound</div><div class="tile"><span class="big">👤</span>Profile</div></div><p>System theme</p><button class="action" onclick="document.body.style.background=\'linear-gradient(145deg,#e9f3f7,#c9e0e9)\'">Ocean</button><button class="action" onclick="document.body.style.background=\'linear-gradient(145deg,#f8e9f1,#e8d5ec)\'">Lavender</button><button class="action" onclick="document.body.style.background=\'linear-gradient(145deg,#e8f1df,#c8dfcb)\'">Meadow</button><p><small>Settings are saved for this browser session only.</small></p>')}
+$('#settingsBtn').onclick=settings;$('#messageBtn').onclick=()=>openChannel('Wii Message Board');
+document.addEventListener('keydown',e=>{if(e.key==='Escape')close();if(e.key==='ArrowRight'&&channelData.length>perPage){page=(page+1)%Math.ceil(channelData.length/perPage);render()}if(e.key==='ArrowLeft'&&channelData.length>perPage){page=(page+Math.ceil(channelData.length/perPage)-1)%Math.ceil(channelData.length/perPage);render()}});
+document.addEventListener('pointermove',e=>{const c=$('#cursor');c.style.display='block';c.style.left=e.clientX+'px';c.style.top=e.clientY+'px'});
+render();
+</script></body></html>
