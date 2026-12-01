@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#5865f2">
+<meta name="description" content="A small, controlled Discord webhook message repeater.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<title>Webhook Repeater</title>
+<style>
+:root{color-scheme:dark;--bg:#111318;--panel:#1b1e27;--muted:#aeb4c2;--line:#343947;--accent:#6875f5;--good:#69d39b;--bad:#ff7373}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at top,#252b49 0,#111318 55%);color:#f4f5fa;font:16px system-ui,-apple-system,Segoe UI,sans-serif;display:grid;place-items:center;padding:22px}
+main{width:min(100%,520px);background:#1b1e27ed;border:1px solid var(--line);border-radius:22px;padding:24px;box-shadow:0 18px 60px #0006}
+h1{font-size:25px;margin:0 0 6px}.sub{color:var(--muted);font-size:14px;margin:0 0 22px}
+label{display:block;font-weight:650;font-size:14px;margin:16px 0 7px}
+input,textarea{width:100%;border:1px solid var(--line);border-radius:11px;background:#11141b;color:#fff;padding:13px;font:inherit;outline:none}
+input:focus,textarea:focus{border-color:var(--accent)}textarea{min-height:105px;resize:vertical}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+small,.hint{color:var(--muted);font-size:12px;line-height:1.5}
+.buttons{display:flex;gap:10px;margin-top:20px}
+button{flex:1;border:0;border-radius:11px;padding:13px 16px;font:700 15px system-ui;cursor:pointer}
+#start{background:var(--accent);color:white}#stop{background:#343947;color:#fff}button:disabled{opacity:.45;cursor:not-allowed}
+.status{margin-top:18px;padding:14px;border-radius:12px;background:#11141b;border:1px solid var(--line);font-size:14px;min-height:48px}
+.status.good{color:var(--good)}.status.bad{color:var(--bad)}
+.progress{display:flex;justify-content:space-between;gap:10px;color:var(--muted);font-size:13px;margin-top:12px}
+hr{border:0;border-top:1px solid var(--line);margin:20px 0}
+.note{background:#24283a;border-radius:10px;padding:12px;color:#cbd0df;font-size:12px;line-height:1.55}
+@media(max-width:420px){main{padding:18px}.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<h1>Webhook Repeater</h1>
+<p class="sub">A simple, controlled sender for your Discord webhook.</p>
+<label for="webhook">Discord webhook URL</label>
+<input id="webhook" type="password" autocomplete="off" placeholder="https://discord.com/api/webhooks/…" spellcheck="false">
+<p class="hint">Your webhook is saved only in this browser on this device. Anyone with it can post to your channel, so keep it private.</p>
+<label for="message">Message</label>
+<textarea id="message" maxlength="2000" placeholder="Type your message…"></textarea>
+<div class="grid">
+<div><label for="interval">Interval (seconds)</label><input id="interval" type="number" min="60" max="3600" step="1" value="60"></div>
+<div><label for="count">Number of messages</label><input id="count" type="number" min="1" max="10" step="1" value="3"></div>
+</div>
+<div class="buttons"><button id="start">Start</button><button id="stop" disabled>Stop</button></div>
+<div id="status" class="status" role="status" aria-live="polite">Ready. Nothing will send until you press Start.</div>
+<div class="progress"><span id="sent">Sent: 0 / 3</span><span id="timer">Next send: —</span></div>
+<hr>
+<div class="note">Safety limits: at most 10 messages per run, at least 60 seconds between sends. If Discord reports a rate limit or an error, sending stops. Do not share your webhook URL.</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const webhook=$('webhook'),message=$('message'),interval=$('interval'),count=$('count');
+let running=false,sent=0,total=0,timeout=null,tick=null,remaining=0;
+try{webhook.value=localStorage.getItem('wr_webhook')||'';message.value=localStorage.getItem('wr_message')||'';interval.value=localStorage.getItem('wr_interval')||'60';count.value=localStorage.getItem('wr_count')||'3'}catch{}
+function status(text,kind=''){ $('status').textContent=text;$('status').className='status '+kind; }
+function display(){ $('sent').textContent='Sent: '+sent+' / '+total;$('timer').textContent=running?'Next send: '+remaining+'s':'Next send: —'; }
+function stop(text='Stopped.'){running=false;clearTimeout(timeout);clearInterval(tick);timeout=null;tick=null;$('start').disabled=false;$('stop').disabled=true;status(text);display();}
+function validUrl(value){try{const u=new URL(value);return u.protocol==='https:'&&(u.hostname==='discord.com'||u.hostname==='discordapp.com')&&/^\/api\/webhooks\/\d+\//.test(u.pathname)}catch{return false}}
+async function send(){
+ if(!running)return;
+ try{
+  const response=await fetch(webhook.value.trim(),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({content:message.value.trim(),allowed_mentions:{parse:[]}})});
+  if(response.status===429){stop('Discord rate-limited this webhook. Sending stopped; wait before trying again.');return}
+  if(!response.ok){stop('Discord returned HTTP '+response.status+'. Sending stopped. Check the webhook and try again.');return}
+  sent++;display();
+  if(sent>=total){stop('Finished. Sent '+sent+' message(s).');return}
+  remaining=Math.max(60,Math.min(3600,Number(interval.value)||60));
+  status('Message sent. Waiting before the next one.','good');display();
+  tick=setInterval(()=>{remaining--;display();if(remaining<=0){clearInterval(tick);tick=null;send()}},1000);
+ }catch{stop('Could not reach Discord. Check your connection. Sending stopped.')}
+}
+$('start').addEventListener('click',()=>{
+ const url=webhook.value.trim(),text=message.value.trim(),secs=Number(interval.value),n=Number(count.value);
+ if(!validUrl(url)){status('Enter a valid Discord webhook URL.','bad');return}
+ if(!text){status('Enter a message first.','bad');return}
+ if(!Number.isInteger(secs)||secs<60||secs>3600){status('Interval must be between 60 and 3600 seconds.','bad');return}
+ if(!Number.isInteger(n)||n<1||n>10){status('Choose between 1 and 10 messages.','bad');return}
+ try{localStorage.setItem('wr_webhook',url);localStorage.setItem('wr_message',text);localStorage.setItem('wr_interval',String(secs));localStorage.setItem('wr_count',String(n))}catch{}
+ if(!confirm('Send '+n+' copies of this message to your Discord channel, at least '+secs+' seconds apart?'))return;
+ running=true;sent=0;total=n;$('start').disabled=true;$('stop').disabled=false;status('Sending first message…');display();send();
+});
+$('stop').addEventListener('click',()=>stop('Stopped by you.'));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+display();
+</script>
+</body>
+</html>
