@@ -1,0 +1,11 @@
+{
+  "name": "Webhook Repeater",
+  "short_name": "Repeater",
+  "description": "A controlled Discord webhook message sender.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#111318",
+  "theme_color": "#5865f2",
+  "icons": [{"src":"icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
+}
